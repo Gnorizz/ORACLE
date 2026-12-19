@@ -1,0 +1,17 @@
+node_modules/
+build/
+dist/
+coverage/
+.DS_Store
+*.log
+.env*
+!.env.example
+
+dist-electron/
+release/
+out/
+
+database/migrations/index.js
+database/migrations/index.js.map
+src/types/oracle.js
+src/types/oracle.js.map

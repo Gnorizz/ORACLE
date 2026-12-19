@@ -1,0 +1,24 @@
+{
+  "compilerOptions": {
+    "target": "ES2022",
+    "module": "ESNext",
+    "moduleResolution": "Bundler",
+    "outDir": "../dist-electron",
+    "rootDir": "..",
+    "strict": true,
+    "esModuleInterop": true,
+    "skipLibCheck": true,
+    "resolveJsonModule": true,
+    "sourceMap": true
+  },
+  "include": [
+    "./**/*.ts",
+    "../database/**/*.ts",
+    "../src/types/oracle.ts"
+  ],
+  "exclude": [
+    "../node_modules",
+    "../dist",
+    "../dist-electron"
+  ]
+}

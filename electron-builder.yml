@@ -1,0 +1,40 @@
+appId: com.oracle.commandcentre
+productName: ORACLE
+copyright: Copyright © 2026 ORACLE
+
+directories:
+  output: release
+  buildResources: build
+
+files:
+  - dist/**/*
+  - dist-electron/**/*
+  - database/schema/**/*
+  - public/assets/**/*
+  - package.json
+
+asar: true
+asarUnpack:
+  - "**/*.node"
+
+win:
+  target:
+    - target: nsis
+      arch:
+        - x64
+  icon: build/icon.ico
+  artifactName: ORACLE-Setup-${version}-${arch}.${ext}
+  publisherName: ORACLE
+
+nsis:
+  oneClick: false
+  perMachine: false
+  allowToChangeInstallationDirectory: true
+  createDesktopShortcut: true
+  createStartMenuShortcut: true
+  shortcutName: ORACLE
+  deleteAppDataOnUninstall: false
+
+publish:
+  provider: github
+  releaseType: draft

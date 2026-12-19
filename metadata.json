@@ -1,0 +1,6 @@
+{
+  "name": "ORACLE",
+  "description": "Personal Windows desktop command centre for monitoring, workspace organization, settings, and guarded AI assistance.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
