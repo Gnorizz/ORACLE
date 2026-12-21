@@ -9,6 +9,8 @@ export function CommandPalette() {
     commandOpen,
     setCommandOpen,
     navigate,
+    openOracleAiWithContext,
+    setAssistantOpen,
     settings,
     showToast,
     refreshActivity,
@@ -136,6 +138,78 @@ export function CommandPalette() {
               </ul>
             </>
           )}
+
+          <p className="mt-3 px-2.5 pb-1 text-[11px] font-medium text-[var(--text-muted)]">
+            AI &amp; Automation workspaces
+          </p>
+          <ul>
+            {(
+              [
+                { tab: 'time-machine', label: 'System Time Machine', desc: 'Historical telemetry snapshots, comparisons & events' },
+                { tab: 'intelligence', label: 'ORACLE System Intelligence', desc: 'Evidence-based diagnostics across OS & history' },
+                { tab: 'architect', label: 'Command Architect', desc: 'Plan & approve allowlisted multi-step actions' },
+                { tab: 'automation', label: 'Controlled Automation', desc: 'Manage schedules, condition triggers & approval queue' },
+              ] as const
+            )
+              .filter(
+                (entry) =>
+                  !query.trim() ||
+                  entry.label.toLowerCase().includes(query.trim().toLowerCase()) ||
+                  entry.desc.toLowerCase().includes(query.trim().toLowerCase())
+              )
+              .map((entry) => (
+                <li key={entry.tab}>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      openOracleAiWithContext({ tab: entry.tab });
+                      close();
+                    }}
+                    className="flex w-full items-center gap-3 rounded px-2.5 py-2 text-left text-xs text-[var(--text-primary)] transition-colors hover:bg-[var(--bg-card)]"
+                  >
+                    <ArrowUpRight className="h-3.5 w-3.5 shrink-0 text-[var(--accent)]" />
+                    <span className="font-medium">{entry.label}</span>
+                    <span className="min-w-0 flex-1 truncate text-[var(--text-secondary)]">{entry.desc}</span>
+                  </button>
+                </li>
+              ))}
+            {(!query.trim() || 'black box forensic event timeline'.includes(query.trim().toLowerCase())) && (
+              <li>
+                <button
+                  type="button"
+                  onClick={() => {
+                    navigate('black-box');
+                    close();
+                  }}
+                  className="flex w-full items-center gap-3 rounded px-2.5 py-2 text-left text-xs text-[var(--text-primary)] transition-colors hover:bg-[var(--bg-card)]"
+                >
+                  <ArrowUpRight className="h-3.5 w-3.5 shrink-0 text-[var(--accent)]" />
+                  <span className="font-medium">Black Box Investigation Console</span>
+                  <span className="min-w-0 flex-1 truncate text-[var(--text-secondary)]">
+                    Search system events, correlate telemetry &amp; manage sessions
+                  </span>
+                </button>
+              </li>
+            )}
+            {(!query.trim() || 'ask oracle assistant drawer'.includes(query.trim().toLowerCase())) && (
+              <li>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setAssistantOpen(true);
+                    close();
+                  }}
+                  className="flex w-full items-center gap-3 rounded px-2.5 py-2 text-left text-xs text-[var(--text-primary)] transition-colors hover:bg-[var(--bg-card)]"
+                >
+                  <ArrowUpRight className="h-3.5 w-3.5 shrink-0 text-[var(--accent)]" />
+                  <span className="font-medium">Toggle Contextual Assistant</span>
+                  <span className="min-w-0 flex-1 truncate text-[var(--text-secondary)]">
+                    Open side drawer with live view context
+                  </span>
+                </button>
+              </li>
+            )}
+          </ul>
         </div>
       </div>
     </div>

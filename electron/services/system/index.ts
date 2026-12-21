@@ -1,33 +1,21 @@
 import os from 'node:os';
-import { execFile } from 'node:child_process';
-import { app, shell } from 'electron';
-import type { ActionResult, QuickActionId, SystemIdentity, SystemMetricSnapshot } from '../../../src/types/oracle';
+import type {
+  ActionResult,
+  GpuDeviceProfile,
+  QuickActionId,
+  StorageDeviceProfile,
+  StorageVolumeProfile,
+  SystemHardwareProfile,
+  SystemIdentity,
+  SystemMetricSnapshot,
+} from '../../../src/types/oracle';
+import type { OracleLogger } from '../../main/logger';
+import { runAllowlistedPowerShellQuery } from './powershell.js';
 
-let previousCpuSample: { idle: number; total: number } | null = null;
+import { createCpuSampler } from './telemetry.js';
+export { createCpuSampler };
 
-function sampleCpuPercent(): number | null {
-  const cpus = os.cpus();
-  if (!cpus || cpus.length === 0) return null;
-
-  let idle = 0;
-  let total = 0;
-  for (const cpu of cpus) {
-    idle += cpu.times.idle;
-    total += cpu.times.user + cpu.times.nice + cpu.times.sys + cpu.times.idle + cpu.times.irq;
-  }
-
-  if (!previousCpuSample) {
-    previousCpuSample = { idle, total };
-    return null;
-  }
-
-  const idleDelta = idle - previousCpuSample.idle;
-  const totalDelta = total - previousCpuSample.total;
-  previousCpuSample = { idle, total };
-
-  if (totalDelta <= 0) return null;
-  return Math.max(0, Math.min(100, Math.round((1 - idleDelta / totalDelta) * 1000) / 10));
-}
+const defaultCpuSampler = createCpuSampler();
 
 export function getSystemIdentity(appVersion: string, schemaVersion: number): SystemIdentity {
   return {
@@ -41,7 +29,9 @@ export function getSystemIdentity(appVersion: string, schemaVersion: number): Sy
   };
 }
 
-export function getSystemMetricSnapshot(): SystemMetricSnapshot {
+export function getSystemMetricSnapshot(
+  cpuSampler: () => number | null = defaultCpuSampler
+): SystemMetricSnapshot {
   const cpus = os.cpus();
   const totalMem = os.totalmem();
   const freeMem = os.freemem();
@@ -51,7 +41,7 @@ export function getSystemMetricSnapshot(): SystemMetricSnapshot {
     available: true,
     capturedAt: new Date().toISOString(),
     cpu: {
-      usagePercent: sampleCpuPercent(),
+      usagePercent: cpuSampler(),
       cores: cpus.length || null,
       model: cpus[0]?.model?.trim() || null,
     },
@@ -74,52 +64,208 @@ export function getSystemMetricSnapshot(): SystemMetricSnapshot {
   };
 }
 
-export async function executeAllowlistedQuickAction(actionId: QuickActionId): Promise<ActionResult> {
-  const isWindows = process.platform === 'win32';
+interface RawHardwareProfilePayload {
+  os?: {
+    caption?: unknown;
+    version?: unknown;
+    displayVersion?: unknown;
+    buildNumber?: unknown;
+    architecture?: unknown;
+    totalVisibleMemoryBytes?: unknown;
+  } | null;
+  device?: {
+    manufacturer?: unknown;
+    model?: unknown;
+    systemType?: unknown;
+    totalPhysicalMemoryBytes?: unknown;
+    biosVendor?: unknown;
+    biosVersion?: unknown;
+  } | null;
+  cpu?: {
+    model?: unknown;
+    manufacturer?: unknown;
+    physicalCores?: unknown;
+    logicalCores?: unknown;
+    maxClockMhz?: unknown;
+  } | null;
+  memory?: {
+    slotCount?: unknown;
+    speedMhz?: unknown;
+  } | null;
+  gpus?: Array<{
+    name?: unknown;
+    vendor?: unknown;
+    driverVersion?: unknown;
+    vramBytes?: unknown;
+    status?: unknown;
+  }> | null;
+  storageDevices?: Array<{
+    name?: unknown;
+    model?: unknown;
+    interfaceType?: unknown;
+    mediaType?: unknown;
+    sizeBytes?: unknown;
+  }> | null;
+  storageVolumes?: Array<{
+    mount?: unknown;
+    label?: unknown;
+    fileSystem?: unknown;
+    totalBytes?: unknown;
+    freeBytes?: unknown;
+  }> | null;
+  warnings?: unknown[];
+}
 
-  switch (actionId) {
-    case 'open-downloads': {
-      const downloadsPath = app.getPath('downloads');
-      const error = await shell.openPath(downloadsPath);
-      if (error) {
-        return { ok: false, message: `Could not open Downloads folder: ${error}`, code: 'SHELL_OPEN_FAILED' };
-      }
-      return { ok: true, message: 'Opened Downloads folder.' };
-    }
-    case 'open-task-manager': {
-      if (!isWindows) {
-        return { ok: false, message: 'Task Manager is available only on Windows.', code: 'WINDOWS_ONLY' };
-      }
-      return new Promise((resolve) => {
-        execFile('taskmgr.exe', [], { windowsHide: false }, (err) => {
-          if (err) {
-            resolve({ ok: false, message: 'Unable to launch Task Manager.', code: 'EXEC_FAILED' });
-          } else {
-            resolve({ ok: true, message: 'Launched Windows Task Manager.' });
-          }
-        });
-      });
-    }
-    case 'open-windows-settings': {
-      if (!isWindows) {
-        return { ok: false, message: 'Windows Settings is available only on Windows.', code: 'WINDOWS_ONLY' };
-      }
-      await shell.openExternal('ms-settings:');
-      return { ok: true, message: 'Opened Windows Settings.' };
-    }
-    case 'open-device-manager': {
-      if (!isWindows) {
-        return { ok: false, message: 'Device Manager is available only on Windows.', code: 'WINDOWS_ONLY' };
-      }
-      return new Promise((resolve) => {
-        execFile('mmc.exe', ['devmgmt.msc'], { windowsHide: false }, (err) => {
-          if (err) {
-            resolve({ ok: false, message: 'Unable to launch Device Manager.', code: 'EXEC_FAILED' });
-          } else {
-            resolve({ ok: true, message: 'Opened Windows Device Manager.' });
-          }
-        });
-      });
+function cleanString(value: unknown): string | null {
+  if (typeof value !== 'string') return null;
+  const trimmed = value.trim();
+  return trimmed.length > 0 ? trimmed : null;
+}
+
+function cleanPositiveInt(value: unknown): number | null {
+  if (typeof value !== 'number' || !Number.isFinite(value) || value <= 0) return null;
+  return Math.round(value);
+}
+
+function cleanNonNegativeInt(value: unknown): number | null {
+  if (typeof value !== 'number' || !Number.isFinite(value) || value < 0) return null;
+  return Math.round(value);
+}
+
+export async function getSystemHardwareProfile(
+  logger?: OracleLogger
+): Promise<SystemHardwareProfile> {
+  const cpus = os.cpus();
+  const nodeTotalMem = os.totalmem();
+  const nodeCpuModel = cleanString(cpus[0]?.model);
+  const nodeLogicalCores = cpus.length > 0 ? cpus.length : null;
+  const nodeMaxClock =
+    cpus.length > 0 && typeof cpus[0]?.speed === 'number' && cpus[0].speed > 0
+      ? Math.round(cpus[0].speed)
+      : null;
+
+  const warnings: string[] = [];
+  const psResult = await runAllowlistedPowerShellQuery<RawHardwareProfilePayload>('hardware-profile');
+  const payload = psResult.ok ? psResult.data : null;
+
+  if (!psResult.ok && psResult.message) {
+    warnings.push(psResult.message);
+    if (psResult.code !== 'WINDOWS_ONLY') {
+      logger?.warn('system', `Hardware profile PowerShell fallback: ${psResult.message}`);
     }
   }
+
+  if (Array.isArray(payload?.warnings)) {
+    for (const w of payload.warnings) {
+      const msg = cleanString(w);
+      if (msg) warnings.push(msg);
+    }
+  }
+
+  const gpus: GpuDeviceProfile[] = Array.isArray(payload?.gpus)
+    ? payload.gpus
+        .map((gpu): GpuDeviceProfile | null => {
+          const name = cleanString(gpu?.name);
+          if (!name) return null;
+          return {
+            name,
+            vendor: cleanString(gpu?.vendor),
+            driverVersion: cleanString(gpu?.driverVersion),
+            vramBytes: cleanPositiveInt(gpu?.vramBytes),
+            status: cleanString(gpu?.status),
+          };
+        })
+        .filter((item): item is GpuDeviceProfile => item !== null)
+    : [];
+
+  const storageDevices: StorageDeviceProfile[] = Array.isArray(payload?.storageDevices)
+    ? payload.storageDevices
+        .map((disk): StorageDeviceProfile | null => {
+          const name = cleanString(disk?.name) ?? cleanString(disk?.model);
+          if (!name) return null;
+          return {
+            name,
+            model: cleanString(disk?.model),
+            interfaceType: cleanString(disk?.interfaceType),
+            mediaType: cleanString(disk?.mediaType),
+            sizeBytes: cleanPositiveInt(disk?.sizeBytes),
+          };
+        })
+        .filter((item): item is StorageDeviceProfile => item !== null)
+    : [];
+
+  const storageVolumes: StorageVolumeProfile[] = Array.isArray(payload?.storageVolumes)
+    ? payload.storageVolumes
+        .map((vol): StorageVolumeProfile | null => {
+          const mount = cleanString(vol?.mount);
+          if (!mount) return null;
+          const totalBytes = cleanPositiveInt(vol?.totalBytes);
+          const freeBytes = cleanNonNegativeInt(vol?.freeBytes);
+          const usedBytes =
+            totalBytes !== null && freeBytes !== null ? Math.max(0, totalBytes - freeBytes) : null;
+          return {
+            mount,
+            label: cleanString(vol?.label),
+            fileSystem: cleanString(vol?.fileSystem),
+            totalBytes,
+            freeBytes,
+            usedBytes,
+          };
+        })
+        .filter((item): item is StorageVolumeProfile => item !== null)
+    : [];
+
+  const totalBytes =
+    cleanPositiveInt(payload?.device?.totalPhysicalMemoryBytes) ??
+    (Number.isFinite(nodeTotalMem) && nodeTotalMem > 0 ? nodeTotalMem : null);
+
+  const usableBytes = cleanPositiveInt(payload?.os?.totalVisibleMemoryBytes);
+
+  return {
+    available: true,
+    runtime: 'electron',
+    collectedAt: new Date().toISOString(),
+    powershellAvailable: psResult.ok,
+    warnings,
+    os: {
+      platform: os.platform(),
+      caption: cleanString(payload?.os?.caption) ?? `${os.type()} ${os.release()}`,
+      version: cleanString(payload?.os?.version) ?? os.release(),
+      displayVersion: cleanString(payload?.os?.displayVersion),
+      buildNumber: cleanString(payload?.os?.buildNumber),
+      architecture: cleanString(payload?.os?.architecture) ?? os.arch(),
+      hostname: os.hostname(),
+      uptimeSeconds: Number.isFinite(os.uptime()) ? Math.floor(os.uptime()) : null,
+    },
+    device: {
+      manufacturer: cleanString(payload?.device?.manufacturer),
+      model: cleanString(payload?.device?.model),
+      systemType: cleanString(payload?.device?.systemType),
+      biosVendor: cleanString(payload?.device?.biosVendor),
+      biosVersion: cleanString(payload?.device?.biosVersion),
+    },
+    cpu: {
+      model: cleanString(payload?.cpu?.model) ?? nodeCpuModel,
+      manufacturer: cleanString(payload?.cpu?.manufacturer),
+      physicalCores: cleanPositiveInt(payload?.cpu?.physicalCores),
+      logicalCores: cleanPositiveInt(payload?.cpu?.logicalCores) ?? nodeLogicalCores,
+      maxClockMhz: cleanPositiveInt(payload?.cpu?.maxClockMhz) ?? nodeMaxClock,
+      architecture: os.arch(),
+    },
+    memory: {
+      totalBytes,
+      usableBytes,
+      slotCount: cleanPositiveInt(payload?.memory?.slotCount),
+      speedMhz: cleanPositiveInt(payload?.memory?.speedMhz),
+    },
+    gpus,
+    storageDevices,
+    storageVolumes,
+  };
+}
+
+export async function executeAllowlistedQuickAction(actionId: QuickActionId): Promise<ActionResult> {
+  const { QuickActionsService } = await import('./quickActions.js');
+  const service = new QuickActionsService();
+  return service.execute(actionId);
 }

@@ -16,6 +16,12 @@ const WorkspaceModule = lazy(() =>
 const OracleAIModule = lazy(() =>
   import('../modules/oracle-ai/OracleAIModule').then((m) => ({ default: m.OracleAIModule }))
 );
+const BlackBoxModule = lazy(() =>
+  import('../modules/black-box/BlackBoxModule').then((m) => ({ default: m.BlackBoxModule }))
+);
+const SimulationModule = lazy(() =>
+  import('../modules/simulation/SimulationModule').then((m) => ({ default: m.SimulationModule }))
+);
 const SettingsModule = lazy(() =>
   import('../modules/settings/SettingsModule').then((m) => ({ default: m.SettingsModule }))
 );
@@ -36,6 +42,12 @@ const FilesModule = lazy(() =>
 );
 const StartupModule = lazy(() =>
   import('../modules/startup/StartupModule').then((m) => ({ default: m.StartupModule }))
+);
+const MaintenanceModule = lazy(() =>
+  import('../modules/maintenance/MaintenanceModule').then((m) => ({ default: m.MaintenanceModule }))
+);
+const QuickActionsModule = lazy(() =>
+  import('../modules/quick-actions/QuickActionsModule').then((m) => ({ default: m.QuickActionsModule }))
 );
 const SystemModule = lazy(() =>
   import('../modules/system/SystemModule').then((m) => ({ default: m.SystemModule }))
@@ -75,12 +87,20 @@ function ActiveModule() {
       return <FilesModule />;
     case 'startup':
       return <StartupModule />;
+    case 'maintenance':
+      return <MaintenanceModule />;
+    case 'quick-actions':
+      return <QuickActionsModule />;
     case 'system':
       return <SystemModule />;
     case 'workspace':
       return <WorkspaceModule />;
     case 'oracle-ai':
       return <OracleAIModule />;
+    case 'black-box':
+      return <BlackBoxModule />;
+    case 'simulation':
+      return <SimulationModule />;
     case 'settings':
       return <SettingsModule />;
   }

@@ -1,3 +1,5 @@
+import { isTaskOverdueLocal } from './productivity';
+
 export function getGreeting(date = new Date()): string {
   const hour = date.getHours();
   if (hour < 12) return 'Good morning';
@@ -42,11 +44,7 @@ export function formatDueDate(isoDate: string | null): string {
 }
 
 export function isTaskOverdue(isoDate: string | null, completed: boolean): boolean {
-  if (!isoDate || completed) return false;
-  const today = new Date();
-  today.setHours(0, 0, 0, 0);
-  const due = new Date(`${isoDate}T00:00:00`);
-  return due.getTime() < today.getTime();
+  return isTaskOverdueLocal(isoDate, completed);
 }
 
 export function formatBytes(bytes: number | null): string {
@@ -59,4 +57,50 @@ export function formatBytes(bytes: number | null): string {
     index += 1;
   }
   return `${value.toFixed(index >= 3 ? 1 : 0)} ${units[index]}`;
+}
+
+export function formatBytesPerSecond(bytesPerSec: number | null): string {
+  if (bytesPerSec === null || !Number.isFinite(bytesPerSec) || bytesPerSec < 0) {
+    return '—';
+  }
+  if (bytesPerSec < 1024) {
+    return `${Math.round(bytesPerSec)} B/s`;
+  }
+  const kb = bytesPerSec / 1024;
+  if (kb < 1024) {
+    return `${kb < 10 ? kb.toFixed(1) : Math.round(kb)} KB/s`;
+  }
+  const mb = kb / 1024;
+  if (mb < 1024) {
+    return `${mb < 10 ? mb.toFixed(2) : mb.toFixed(1)} MB/s`;
+  }
+  const gb = mb / 1024;
+  return `${gb.toFixed(2)} GB/s`;
+}
+
+export function formatLinkSpeed(bitsPerSec: number | null): string {
+  if (bitsPerSec === null || !Number.isFinite(bitsPerSec) || bitsPerSec <= 0) {
+    return 'Unavailable';
+  }
+  if (bitsPerSec >= 1_000_000_000) {
+    const gbps = bitsPerSec / 1_000_000_000;
+    return `${Number.isInteger(gbps) ? gbps : gbps.toFixed(1)} Gbps`;
+  }
+  if (bitsPerSec >= 1_000_000) {
+    const mbps = bitsPerSec / 1_000_000;
+    return `${mbps >= 100 ? Math.round(mbps) : mbps.toFixed(1)} Mbps`;
+  }
+  if (bitsPerSec >= 1_000) {
+    return `${Math.round(bitsPerSec / 1_000)} Kbps`;
+  }
+  return `${Math.round(bitsPerSec)} bps`;
+}
+
+export function formatLatencyMs(ms: number | null): string {
+  if (ms === null || !Number.isFinite(ms) || ms < 0) {
+    return '—';
+  }
+  if (ms < 1) return '<1 ms';
+  if (ms >= 1000) return `${(ms / 1000).toFixed(2)} s`;
+  return `${Math.round(ms)} ms`;
 }

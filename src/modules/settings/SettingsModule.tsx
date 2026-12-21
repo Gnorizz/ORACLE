@@ -5,6 +5,7 @@ import { ConfirmDialog } from '../../components/common/ConfirmDialog';
 import { oracleClient } from '../../services/oracleClient';
 import type {
   AccentPreset,
+  AiConnectionTestResult,
   AIProviderId,
   CloseBehaviour,
   InterfaceDensity,
@@ -47,6 +48,10 @@ export function SettingsModule() {
   const [aiEndpoint, setAiEndpoint] = useState(settings.ai.localEndpoint);
   const [apiKeyDraft, setApiKeyDraft] = useState('');
   const [confirmReset, setConfirmReset] = useState(false);
+  const [testingConnection, setTestingConnection] = useState(false);
+  const [fetchingModels, setFetchingModels] = useState(false);
+  const [testResult, setTestResult] = useState<AiConnectionTestResult | null>(null);
+  const [discoveredModels, setDiscoveredModels] = useState<string[]>([]);
 
   const densityPadding = settings.appearance.density === 'compact' ? 'p-4 lg:p-5' : 'p-6 lg:p-8';
 
@@ -84,7 +89,50 @@ export function SettingsModule() {
       clearApiKey: true,
     });
     await updateSettings((prev) => ({ ...prev, ai: updatedAI }));
+    setTestResult(null);
     showToast('Stored API key removed from desktop vault.', 'info');
+  };
+
+  const handleTestConnection = async () => {
+    setTestingConnection(true);
+    setTestResult(null);
+    try {
+      const res = await oracleClient.ai.testConnection({
+        provider: aiProvider,
+        model: aiModel,
+        localEndpoint: aiEndpoint,
+        apiKey: isElectron && apiKeyDraft.trim() ? apiKeyDraft.trim() : undefined,
+      });
+      setTestResult(res);
+      if (res.availableModels.length > 0) {
+        setDiscoveredModels(res.availableModels);
+      }
+      showToast(res.message, res.ok ? 'success' : 'warning');
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : 'Connection check failed.', 'error');
+    } finally {
+      setTestingConnection(false);
+    }
+  };
+
+  const handleListModels = async () => {
+    setFetchingModels(true);
+    try {
+      const res = await oracleClient.ai.listModels({
+        provider: aiProvider,
+        localEndpoint: aiEndpoint,
+        apiKey: isElectron && apiKeyDraft.trim() ? apiKeyDraft.trim() : undefined,
+      });
+      setDiscoveredModels(res.models);
+      showToast(
+        res.ok
+          ? `Discovered ${res.models.length} available model(s).`
+          : res.message,
+        res.ok ? 'success' : 'warning'
+      );
+    } finally {
+      setFetchingModels(false);
+    }
   };
 
   return (
@@ -457,15 +505,49 @@ export function SettingsModule() {
                   </select>
                 </div>
 
+                {settings.privacy.localOnlyMode && aiProvider === 'gemini' && (
+                  <div className="rounded border border-[var(--status-warning)]/40 bg-[var(--status-warning)]/10 px-3.5 py-2.5 text-xs text-[var(--status-warning)]">
+                    Local-only privacy mode is active under Privacy settings. Cloud Gemini dispatches and connection checks are strictly blocked until Local-only mode is disabled or you switch to a loopback local model (127.0.0.1 / localhost).
+                  </div>
+                )}
+
                 {aiProvider !== 'none' && (
-                  <div>
-                    <label className="block text-xs font-medium text-[var(--text-primary)]">Model identifier</label>
+                  <div className="space-y-2">
+                    <div className="flex items-center justify-between gap-2">
+                      <label className="block text-xs font-medium text-[var(--text-primary)]">Model identifier</label>
+                      <button
+                        type="button"
+                        disabled={fetchingModels}
+                        onClick={() => void handleListModels()}
+                        className="text-[11px] font-medium text-[var(--accent)] hover:underline disabled:opacity-50"
+                      >
+                        {fetchingModels ? 'Fetching models...' : 'Fetch available models'}
+                      </button>
+                    </div>
                     <input
                       value={aiModel}
                       onChange={(e) => setAiModel(e.target.value)}
                       placeholder={aiProvider === 'gemini' ? 'gemini-2.5-flash' : 'llama3.2'}
-                      className="mt-1.5 w-full rounded border border-[var(--border-default)] bg-[var(--bg-secondary)] px-3 py-2 font-mono-tabular text-xs text-[var(--text-primary)]"
+                      className="w-full rounded border border-[var(--border-default)] bg-[var(--bg-secondary)] px-3 py-2 font-mono-tabular text-xs text-[var(--text-primary)]"
                     />
+                    {discoveredModels.length > 0 && (
+                      <div className="flex flex-wrap gap-1.5 pt-1">
+                        {discoveredModels.slice(0, 12).map((modelName) => (
+                          <button
+                            key={modelName}
+                            type="button"
+                            onClick={() => setAiModel(modelName)}
+                            className={`rounded border px-2 py-1 font-mono-tabular text-[11px] transition-colors ${
+                              aiModel.trim() === modelName
+                                ? 'border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--accent)]'
+                                : 'border-[var(--border-subtle)] bg-[var(--bg-secondary)] text-[var(--text-secondary)] hover:border-[var(--border-strong)] hover:text-[var(--text-primary)]'
+                            }`}
+                          >
+                            {modelName}
+                          </button>
+                        ))}
+                      </div>
+                    )}
                   </div>
                 )}
 
@@ -478,6 +560,9 @@ export function SettingsModule() {
                       placeholder="http://127.0.0.1:11434"
                       className="mt-1.5 w-full rounded border border-[var(--border-default)] bg-[var(--bg-secondary)] px-3 py-2 font-mono-tabular text-xs text-[var(--text-primary)]"
                     />
+                    <p className="mt-1 text-[11px] text-[var(--text-muted)]">
+                      Loopback addresses (127.0.0.1 / localhost) remain allowed even when Local-only privacy mode is active.
+                    </p>
                   </div>
                 )}
 
@@ -514,6 +599,16 @@ export function SettingsModule() {
                   >
                     Save AI settings
                   </button>
+                  {aiProvider !== 'none' && (
+                    <button
+                      type="button"
+                      disabled={testingConnection}
+                      onClick={() => void handleTestConnection()}
+                      className="rounded border border-[var(--border-default)] bg-[var(--bg-secondary)] px-3.5 py-2 text-xs font-medium text-[var(--text-primary)] hover:border-[var(--border-strong)] disabled:opacity-50"
+                    >
+                      {testingConnection ? 'Testing connection...' : 'Test connection'}
+                    </button>
+                  )}
                   {isElectron && settings.ai.hasStoredApiKey && (
                     <button
                       type="button"
@@ -524,6 +619,22 @@ export function SettingsModule() {
                     </button>
                   )}
                 </div>
+
+                {testResult && (
+                  <div
+                    className={`rounded border px-3.5 py-2.5 text-xs ${
+                      testResult.ok
+                        ? 'border-[var(--status-success)]/40 bg-[var(--status-success)]/10 text-[var(--status-success)]'
+                        : 'border-[var(--status-warning)]/40 bg-[var(--status-warning)]/10 text-[var(--status-warning)]'
+                    }`}
+                  >
+                    <p className="font-medium">{testResult.message}</p>
+                    <p className="mt-1 font-mono-tabular text-[11px] opacity-85">
+                      Code: {testResult.code}
+                      {testResult.latencyMs !== null ? ` · Latency: ${testResult.latencyMs}ms` : ''}
+                    </p>
+                  </div>
+                )}
 
                 <div className="mt-6 space-y-3 border-t border-[var(--border-subtle)] pt-5">
                   <p className="text-xs font-semibold text-[var(--text-primary)]">Safety controls</p>
@@ -638,7 +749,7 @@ export function SettingsModule() {
                 <div className="pt-5">
                   <p className="text-xs font-medium text-[var(--text-primary)]">Reset local data</p>
                   <p className="mt-1 text-[11px] text-[var(--text-secondary)]">
-                    Clears settings, notes, tasks, conversations, activity history, and notifications.
+                    Clears settings, notes, tasks, conversations, Time Machine history, Command Architect logs, automation workflows, activity history, and notifications.
                   </p>
                   <button
                     type="button"
@@ -658,7 +769,10 @@ export function SettingsModule() {
               <div>
                 <h2 className="text-sm font-semibold text-[var(--text-primary)]">About ORACLE</h2>
                 <p className="mt-0.5 text-xs text-[var(--text-secondary)]">
-                  Personal Windows desktop command centre — Phase 1 foundation.
+                  Personal Windows desktop command centre — System Monitoring, PC Management, Workspace, and Controlled AI &amp; Automation.
+                </p>
+                <p className="mt-2 text-xs font-medium tracking-wide text-[var(--accent)]">
+                  By M. Gnorizz
                 </p>
               </div>
 
@@ -678,17 +792,13 @@ export function SettingsModule() {
                 ))}
               </dl>
 
-              <div className="flex flex-wrap items-center justify-between gap-4 border-t border-[var(--border-subtle)] pt-4">
+              <div className="flex flex-col gap-2 border-t border-[var(--border-subtle)] pt-4 sm:flex-row sm:items-center sm:justify-between">
                 <p className="text-[11px] leading-relaxed text-[var(--text-muted)]">
                   Built with Electron, React, TypeScript, Vite, Tailwind CSS, Lucide Icons, Recharts, and SQLite. No fabricated live hardware metrics are emitted.
                 </p>
-                <a
-                  href="/ORACLE-phase-1.zip"
-                  download="ORACLE-phase-1.zip"
-                  className="inline-flex whitespace-nowrap items-center rounded bg-[var(--accent)] px-4 py-2 text-xs font-medium text-[var(--accent-contrast)] transition-colors hover:bg-[var(--accent-secondary)]"
-                >
-                  Download source (.zip)
-                </a>
+                <span className="shrink-0 text-[11px] text-[var(--text-muted)]">
+                  Source archive not bundled in desktop or preview builds.
+                </span>
               </div>
             </div>
           )}

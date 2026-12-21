@@ -15,12 +15,19 @@ Google AI Studio renders the React renderer inside a sandboxed web preview (`npm
    ```powershell
    npm install
    ```
-2. Install Electron desktop & SQLite packages (kept out of the browser sandbox):
+2. Install Electron desktop & SQLite packages:
+   - **Windows native build prerequisites** (required to compile `oracle_win_process_control.node` targeting **Electron 45.8.2 / ABI 150 / N-API v8 / x64**):
+     - Visual Studio Build Tools (2022+) with the **Desktop development with C++** workload
+     - **Windows 10/11 SDK**
+     - **Python 3.x** (used by `node-gyp`)
    ```powershell
    npm install -D electron electron-builder @types/better-sqlite3
    npm install better-sqlite3
    npx electron-builder install-app-deps
+   npm run electron:rebuild:native
+   npm run electron:verify:native
    ```
+   *(The native `oracle_win_process_control.node` addon in `electron/native/win-process-control/` uses `<node_api.h>` + `<windows.h>` for handle-pinned process verification and async safe termination. It is rebuilt explicitly for `-a x64`, verified before packaging via `scripts/verify-native-addon.mjs` and `scripts/before-pack.cjs`, and unpacked from `asar` via `asarUnpack: ["**/*.node"]`. Note: Linux builds and mocked tests do **not** compile or verify the Windows native binary.)*
 3. Optional: convert `public/assets/oracle-icon.svg` to `build/icon.ico` (256x256 multi-size `.ico`) before packaging.
 4. Type-check Electron main/preload/SQLite code:
    ```powershell
@@ -30,7 +37,7 @@ Google AI Studio renders the React renderer inside a sandboxed web preview (`npm
    ```powershell
    npm run electron:dev
    ```
-6. Build & package the Windows NSIS installer:
+6. Build, rebuild native x64 addon, verify binary presence, & package the Windows NSIS installer:
    ```powershell
    npm run electron:pack:win
    ```

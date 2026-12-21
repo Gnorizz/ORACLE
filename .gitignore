@@ -15,3 +15,18 @@ database/migrations/index.js
 database/migrations/index.js.map
 src/types/oracle.js
 src/types/oracle.js.map
+
+# AI Studio workspace and temporary artefacts
+.aistudio/
+
+# Keep required Windows installer resources
+!build/
+build/*
+!build/icon.ico
+!build/installer.nsh
+
+# AI Studio prompts are development documents, not runtime assets
+public/assets/aistudio/
+
+# Generated native addon build files
+electron/native/win-process-control/build/

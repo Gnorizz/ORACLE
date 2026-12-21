@@ -17,6 +17,7 @@
     "../src/types/oracle.ts"
   ],
   "exclude": [
+    "./preload/**/*.ts",
     "../node_modules",
     "../dist",
     "../dist-electron"

@@ -1,13 +1,15 @@
 import path from 'node:path';
 import { BrowserWindow, shell } from 'electron';
 import type { AppSettings, WindowState } from '../../src/types/oracle';
-import { assertSafeExternalUrl } from '../security/validators.js';
+import { assertSafeExternalUrl, isTrustedNavigationUrl } from '../security/validators.js';
 
 export interface WindowController {
   window: BrowserWindow;
   isQuitting: boolean;
   setQuitting: (value: boolean) => void;
   showAndFocus: () => void;
+  isDev: boolean;
+  rendererDistPath: string;
 }
 
 export function createMainWindow(options: {
@@ -32,7 +34,7 @@ export function createMainWindow(options: {
       preload: options.preloadPath,
       contextIsolation: true,
       nodeIntegration: false,
-      sandbox: false,
+      sandbox: true,
       spellcheck: true,
       devTools: options.isDev,
     },
@@ -51,6 +53,8 @@ export function createMainWindow(options: {
       mainWindow.show();
       mainWindow.focus();
     },
+    isDev: options.isDev,
+    rendererDistPath: options.rendererDistPath,
   };
 
   const emitState = () => {
@@ -93,8 +97,12 @@ export function createMainWindow(options: {
   });
 
   mainWindow.webContents.on('will-navigate', (event, targetUrl) => {
-    const allowedOrigin = options.isDev ? 'http://localhost:3000' : 'file://';
-    if (!targetUrl.startsWith(allowedOrigin)) {
+    if (
+      !isTrustedNavigationUrl(targetUrl, {
+        isDev: options.isDev,
+        rendererDistPath: options.rendererDistPath,
+      })
+    ) {
       event.preventDefault();
     }
   });

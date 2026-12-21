@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useEffect, type ReactNode } from 'react';
 
 interface ConfirmDialogProps {
   open: boolean;
@@ -7,6 +7,7 @@ interface ConfirmDialogProps {
   confirmLabel?: string;
   cancelLabel?: string;
   destructive?: boolean;
+  children?: ReactNode;
   onConfirm: () => void;
   onCancel: () => void;
 }
@@ -18,6 +19,7 @@ export function ConfirmDialog({
   confirmLabel = 'Confirm',
   cancelLabel = 'Cancel',
   destructive = false,
+  children,
   onConfirm,
   onCancel,
 }: ConfirmDialogProps) {
@@ -50,6 +52,7 @@ export function ConfirmDialog({
         <p className="mt-2 text-sm leading-relaxed text-[var(--text-secondary)]">
           {description}
         </p>
+        {children}
         <div className="mt-6 flex items-center justify-end gap-3">
           <button
             type="button"

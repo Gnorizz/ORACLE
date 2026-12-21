@@ -4,6 +4,7 @@ import {
   AppWindow,
   FolderOpen,
   HardDrive,
+  History,
   LayoutDashboard,
   MessageSquareText,
   MonitorCog,
@@ -11,6 +12,9 @@ import {
   Power,
   Settings,
   NotebookPen,
+  SlidersHorizontal,
+  Wrench,
+  Zap,
 } from 'lucide-react';
 import type { NavRouteId } from '../types/oracle';
 
@@ -19,7 +23,7 @@ export interface NavItemDefinition {
   label: string;
   group: 'primary' | 'personal' | 'configuration';
   icon: LucideIcon;
-  phase: 'phase-1' | 'phase-2' | 'phase-3';
+  phase: 'phase-1' | 'phase-2' | 'phase-3' | 'phase-4' | 'phase-5';
   description: string;
 }
 
@@ -77,8 +81,24 @@ export const NAV_ITEMS: NavItemDefinition[] = [
     label: 'Startup',
     group: 'primary',
     icon: Power,
-    phase: 'phase-2',
-    description: 'Windows sign-in entries, startup impact context, and enable/disable controls.',
+    phase: 'phase-3',
+    description: 'Windows sign-in entries, target validation, and safe enable/disable controls.',
+  },
+  {
+    id: 'maintenance',
+    label: 'Maintenance',
+    group: 'primary',
+    icon: Wrench,
+    phase: 'phase-3',
+    description: 'Safe cleanup inspection, Recycle Bin review, disk health, and maintenance history.',
+  },
+  {
+    id: 'quick-actions',
+    label: 'Quick Actions',
+    group: 'primary',
+    icon: Zap,
+    phase: 'phase-3',
+    description: 'Approved Windows utilities, favourites, custom ordering, and recent launches.',
   },
   {
     id: 'system',
@@ -86,15 +106,15 @@ export const NAV_ITEMS: NavItemDefinition[] = [
     group: 'primary',
     icon: MonitorCog,
     phase: 'phase-2',
-    description: 'Hardware specifications, BIOS/OS metadata, power plans, and diagnostics.',
+    description: 'Hardware specifications, BIOS/OS metadata, diagnostics, and system power controls.',
   },
   {
     id: 'workspace',
     label: 'Workspace',
     group: 'personal',
     icon: NotebookPen,
-    phase: 'phase-1',
-    description: 'Local notes, tasks, due dates, and Overview widget preferences.',
+    phase: 'phase-4',
+    description: 'Notes, tasks, conversations, productivity tools, workspace presets, focus intelligence, and widgets.',
   },
   {
     id: 'oracle-ai',
@@ -103,6 +123,22 @@ export const NAV_ITEMS: NavItemDefinition[] = [
     icon: MessageSquareText,
     phase: 'phase-1',
     description: 'Guarded assistant workspace, conversation history, and approved action registry.',
+  },
+  {
+    id: 'black-box',
+    label: 'Black Box',
+    group: 'personal',
+    icon: History,
+    phase: 'phase-5',
+    description: 'Historical system event recorder, telemetry correlation, investigation sessions, and forensic analysis.',
+  },
+  {
+    id: 'simulation',
+    label: 'Simulation Chamber',
+    group: 'personal',
+    icon: SlidersHorizontal,
+    phase: 'phase-5',
+    description: 'Hypothetical what-if modelling sandbox for startup, process, storage, and hardware scenarios.',
   },
   {
     id: 'settings',

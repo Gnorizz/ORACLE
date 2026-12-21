@@ -9,6 +9,7 @@ directories:
 files:
   - dist/**/*
   - dist-electron/**/*
+  - electron/native/win-process-control/build/Release/*.node
   - database/schema/**/*
   - public/assets/**/*
   - package.json
@@ -16,6 +17,7 @@ files:
 asar: true
 asarUnpack:
   - "**/*.node"
+beforePack: scripts/before-pack.cjs
 
 win:
   target:
@@ -23,8 +25,8 @@ win:
       arch:
         - x64
   icon: build/icon.ico
-  artifactName: ORACLE-Setup-${version}-${arch}.${ext}
-  publisherName: ORACLE
+  artifactName: ORACLE-Setup-${version}.${ext}
+
 
 nsis:
   oneClick: false
@@ -34,7 +36,8 @@ nsis:
   createStartMenuShortcut: true
   shortcutName: ORACLE
   deleteAppDataOnUninstall: false
+  include: build/installer.nsh
 
-publish:
-  provider: github
-  releaseType: draft
+# publish:
+#   provider: github
+#   releaseType: draft

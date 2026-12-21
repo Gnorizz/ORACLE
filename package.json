@@ -1,8 +1,10 @@
 {
   "name": "oracle-command-centre",
+  "productName": "ORACLE",
   "private": true,
-  "version": "0.1.0",
-  "description": "ORACLE — Personal Windows desktop command centre (Phase 1)",
+  "version": "1.0.0",
+  "description": "ORACLE - Personal Windows desktop command centre",
+  "author": "M. Gnorizz",
   "type": "module",
   "main": "dist-electron/electron/main/index.js",
   "scripts": {
@@ -11,11 +13,16 @@
     "preview": "vite preview",
     "clean": "rm -rf dist dist-electron release",
     "lint": "tsc --noEmit",
-    "typecheck:electron": "tsc -p electron/tsconfig.electron.json --noEmit",
-    "electron:compile": "tsc -p electron/tsconfig.electron.json",
+    "typecheck:electron": "tsc -p electron/tsconfig.electron.json --noEmit && tsc -p electron/tsconfig.preload.json --noEmit",
+    "electron:compile:main": "tsc -p electron/tsconfig.electron.json",
+    "electron:compile:preload": "esbuild electron/preload/index.ts --bundle --platform=node --format=cjs --external:electron --sourcemap --outfile=dist-electron/electron/preload/index.cjs",
+    "electron:compile": "npm run electron:compile:main && npm run electron:compile:preload",
+    "electron:rebuild:native": "npx @electron/rebuild -m electron/native/win-process-control -a x64 --disable-pre-gyp-copy",
+    "electron:verify:native": "node scripts/verify-native-addon.mjs",
     "electron:dev": "node scripts/dev-electron.mjs",
     "electron:build": "npm run build && npm run electron:compile",
-    "electron:pack:win": "npm run electron:build && electron-builder --win nsis"
+    "electron:pack:win": "npm run electron:build && npm run electron:rebuild:native && npm run electron:verify:native && electron-builder --win nsis",
+    "test": "tsx --test tests/*.test.mts"
   },
   "dependencies": {
     "@google/genai": "^2.4.0",
@@ -39,6 +46,7 @@
     "@types/react-dom": "^19.3.0",
     "autoprefixer": "^10.4.21",
     "electron": "^45.8.2",
+    "electron-builder": "^26.18.0",
     "esbuild": "^0.28.2",
     "tailwindcss": "^4.3.3",
     "tsx": "^4.21.0",

@@ -53,7 +53,7 @@ export function Sidebar() {
                           )}
                           {!sidebarCollapsed && planned && (
                             <span className="shrink-0 font-mono-tabular text-[10px] text-[var(--text-muted)]">
-                              P{item.phase === 'phase-2' ? '2' : '3'}
+                              P{item.phase.replace('phase-', '')}
                             </span>
                           )}
                         </button>
@@ -81,7 +81,7 @@ export function Sidebar() {
             <p className="font-medium text-[var(--text-secondary)]">
               {isElectron ? 'Desktop runtime' : 'Browser preview'}
             </p>
-            <p className="font-mono-tabular">ORACLE 0.1.0 · Phase 1</p>
+            <p className="font-mono-tabular">ORACLE Command Centre</p>
           </div>
         )}
       </div>
